@@ -130,7 +130,7 @@
   }
   function createModel(name,net,games,examples,id) {
     var clean=(name||'').replace(/^\s+|\s+$/g,'').slice(0,32);
-    if (!clean) clean='Model '+(models.length+1);
+    if (!clean || clean==='New model') clean='Model '+(models.length+1);
     id=id||('m'+(new Date().getTime().toString(36))+(Math.floor(Math.random()*10000).toString(36)));
     var model={id:id,name:clean,net:net||newNetwork(),games:games||0,examples:examples||0};
     models.push(model);activeModelId=id;renderModelLists();modelSelect.value=id;updateTrainingUI();saveAllModels();
