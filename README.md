@@ -1,52 +1,29 @@
-# Skyward Run
+# Perfectly Drawn
 
-Skyward Run is a browser-based 2D platform game built with HTML, CSS, and vanilla JavaScript. Run, jump, and dash through 50 stages across 10 themed worlds, collect coins, earn up to three stars per stage, buy upgrades, and take on multi-phase bosses.
+A small, responsive Tic Tac Toe game against an unbeatable engine. You play X; the engine plays O. With perfect play on both sides, Tic Tac Toe cannot be won: the result is a draw.
 
-## Play
+## Run locally
 
-Open `index.html` in a modern desktop or mobile browser. The game is self-contained and does not require a build step, package manager, or server. A local static server is also fine if your browser restricts local file features:
+Open `index.html` in a browser. The game needs no framework, package installation, or server. Browsers with WebAssembly use the compiled C engine; browsers without WebAssembly use the equivalent exact minimax implementation in JavaScript. To exercise the WebAssembly path locally, compile the engine first and serve this folder over HTTP (some browsers block `fetch()` from `file://` pages).
 
-```bash
-python3 -m http.server 8000
+## Engine
+
+`engine/minimax.c` implements exhaustive minimax over the complete 3×3 game tree. It evaluates every legal move and chooses one with the best guaranteed result. The tree is small (at most 9! move orders), so the search completes immediately on ordinary devices.
+
+GitHub Actions compiles this source to WebAssembly 1.0 MVP and deploys it with the site. To build locally with Clang and `wasm-ld` installed:
+
+```sh
+clang --target=wasm32 -O3 -nostdlib \
+  -Wl,--no-entry -Wl,--export=best_move -Wl,--export-memory \
+  -Wl,--strip-all -o engine/minimax.wasm engine/minimax.c
 ```
 
-Then visit <http://localhost:8000> and select a level. The game requests the Inter font from Google Fonts; system fonts are used if it is unavailable.
+The exported `best_move(x_mask, o_mask, ai_is_x)` function returns a cell index from 0 through 8, or `-1` when no move remains. Bit zero represents the upper-left cell. The game uses the engine as O.
 
-## Controls
+## Compatibility
 
-| Action | Keyboard | Touch |
-| --- | --- | --- |
-| Move | `A` / `D` or `←` / `→` | Left and right buttons |
-| Drop through a platform | `S` or `↓` | Down button when shown |
-| Jump and double jump | `Space`, `W`, or `↑` | Jump button |
-| Dash | `Shift`, `X`, or `K` | Dash button |
-| Pause or resume | `P` or `Esc` | Pause button |
-| Restart current level | `R` | Restart button in the pause menu |
-| Mute or unmute sound | `M` | Sound button |
-
-## Game features
-
-- 10 worlds with distinct environments, hazards, enemies, and boss encounters.
-- 50 platforming stages, with checkpoints, puzzles, coins, and optional enemies.
-- A level select with per-stage star ratings and completion progress.
-- A coin-funded upgrade shop for improving the player.
-- Automatic progress saving in browser `localStorage` under `skyward_run_save_v5`.
-- On-screen touch controls for mobile play.
-- An in-game debug tool for previewing enemies and tuning upgrade values.
-
-## Project structure
-
-The game currently lives in a single file:
-
-- `index.html` — markup, responsive styling, game engine, stage and enemy definitions, rendering, controls, save data, and menus.
-- `README.md` — project overview and instructions.
-
-There are no build scripts or external JavaScript dependencies. The game uses the browser Canvas API and Web Audio API.
-
-## Development
-
-Edit `index.html` and refresh the browser to see changes. For convenient local hosting, run `python3 -m http.server 8000` from the project directory. Game progress is stored in the current browser profile; clearing site data removes the save.
+The page is plain HTML, CSS, and classic JavaScript, with no framework or external assets. WebAssembly 1.0 browsers load `engine/minimax.wasm`; browsers without WebAssembly use the equivalent JavaScript minimax implementation. GitHub Pages deployment compiles the module before publishing the static site.
 
 ## License
 
-No license is currently specified. Contact the repository owner before redistributing or reusing the project.
+MIT. See [LICENSE](LICENSE).

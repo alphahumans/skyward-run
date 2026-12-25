@@ -1,0 +1,41 @@
+name: Build and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Compile the WebAssembly engine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+          clang --target=wasm32 -O3 -nostdlib \
+            -Wl,--no-entry -Wl,--export=best_move -Wl,--export-memory \
+            -Wl,--strip-all -o engine/minimax.wasm engine/minimax.c
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - name: Deploy site
+        id: deployment
+        uses: actions/deploy-pages@v4

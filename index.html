@@ -1,215 +1,130 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Skyward Run</title>
-<link rel="stylesheet" href="index.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151b">
+  <title>Perfectly Drawn — Tic Tac Toe</title>
+  <style>
+    :root { color-scheme: dark; --bg:#10151b; --panel:#171e26; --line:#2b3742; --ink:#f3f4ee; --muted:#8d9aa4; --mint:#9be7c4; --coral:#ff897d; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 50% 0,#26333a 0,#10151b 58%); color:var(--ink); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .shell { width:100%; max-width:470px; }
+    header { display:flex; align-items:center; justify-content:space-between; margin-bottom:28px; }
+    .brand { display:flex; align-items:center; gap:11px; font-weight:750; letter-spacing:-.03em; }
+    .logo { width:34px;height:34px;border:1px solid #40534e;border-radius:11px;display:grid;place-items:center;color:var(--mint);font-size:19px;background:#192923; }
+    .badge { border:1px solid #35423e; border-radius:99px; padding:5px 10px; color:var(--mint); font-size:11px; letter-spacing:.08em; text-transform:uppercase; font-weight:700; }
+    .eyebrow { color:var(--mint); text-transform:uppercase; letter-spacing:.15em; font-size:11px;font-weight:700; margin:0 0 8px; }
+    h1 { margin:0; font-size:clamp(36px,10vw,54px); line-height:1.02; letter-spacing:-.065em; }
+    .lede { color:var(--muted); margin:12px 0 23px; font-size:15px; }
+    .card { background:rgba(23,30,38,.92); border:1px solid var(--line); border-radius:20px; padding:20px; box-shadow:0 24px 70px rgba(0,0,0,.28); }
+    .status-row { min-height:40px; display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:12px; }
+    #status { font-weight:650; font-size:15px; }
+    #engine-status { color:var(--muted); font-size:11px; white-space:nowrap; }
+    .board { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; }
+    .cell { aspect-ratio:1; border:1px solid #34414d; border-radius:14px; background:#11171d; color:var(--ink); font-size:clamp(40px,14vw,66px); font-weight:650; cursor:pointer; transition:background .14s,border-color .14s,transform .14s; }
+    .cell:hover:enabled { background:#202a32; border-color:#63746f; transform:translateY(-1px); }
+    .cell:focus-visible,button:focus-visible { outline:3px solid var(--mint); outline-offset:3px; }
+    .cell:disabled { cursor:default; }
+    .cell.x { color:var(--mint); } .cell.o { color:var(--coral); }
+    .cell.winner { border-color:var(--mint); background:#1b3029; }
+    .actions { display:flex; gap:10px; margin-top:16px; }
+    .actions button { min-height:44px; border-radius:11px; padding:0 15px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+    #new-game { flex:1; border:0; color:#102019; background:var(--mint); }
+    #new-game:hover { background:#b2f0d1; }
+    #undo { border:1px solid var(--line); background:transparent; color:var(--ink); }
+    #undo:disabled { opacity:.42; cursor:default; }
+    .score { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--line); margin-top:18px; padding-top:15px; text-align:center; }
+    .score strong { display:block; font-size:20px; line-height:1.2; }
+    .score span { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+    .score .you strong { color:var(--mint); } .score .draw strong { color:#e6d29c; } .score .engine strong { color:var(--coral); }
+    footer { color:#77838d; font-size:12px; text-align:center; margin-top:18px; }
+    footer a { color:#a8c9bb; text-decoration:none; }
+    @media(max-width:420px) { body{padding:16px}.card{padding:16px}.lede{font-size:14px} }
+  </style>
 </head>
 <body>
-<div id="game-wrap">
-  <canvas id="gameCanvas"></canvas>
-
-  <!-- Minimal Playing Top Bar -->
-  <div class="hud" id="hud">
-    <div class="hud-group">
-      <div class="hud-pill" title="Health"><div class="hearts" id="hud-hearts"></div></div>
-      <div class="hud-pill shield-pill" id="hud-shield-pill" title="Shield Charges"><span>🛡️</span><span id="hud-shields">0</span></div>
-      <div class="hud-pill" title="Coins"><span class="coin-dot"></span><span id="hud-coins">0</span></div>
-    </div>
-    <div class="hud-group">
-      <div class="hud-pill" id="hud-level">LVL 1</div>
-      <button class="icon-btn" id="btn-mute" title="Toggle Sound (M)" aria-label="Toggle Sound">
-        <svg id="icon-sound" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
-        </svg>
-      </button>
-      <button class="icon-btn" id="btn-restart" title="Restart Level (R)" aria-label="Restart Level">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-          <path d="M3 3v5h5"></path>
-        </svg>
-      </button>
-      <button class="icon-btn" id="btn-pause" title="Pause (P)" aria-label="Pause Game">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-          <line x1="8" y1="5" x2="8" y2="19"></line>
-          <line x1="16" y1="5" x2="16" y2="19"></line>
-        </svg>
-      </button>
-    </div>
-  </div>
-
-  <!-- Boss Health Bar -->
-  <div id="boss-bar">
-    <div class="boss-bar-top">
-      <span><span id="boss-name">KING SLIME</span><span id="boss-phase-badge">P1</span></span>
-      <span id="boss-hp-text">18/18</span>
-    </div>
-    <div class="boss-bar-track">
-      <div id="boss-ticks"></div>
-      <div id="boss-bar-fill"></div>
-    </div>
-  </div>
-
-  <!-- Boss Cutscene Overlays -->
-  <div id="boss-flash"></div>
-  <div id="cutscene-top" class="cutscene-bar"></div>
-  <div id="cutscene-bot" class="cutscene-bar"></div>
-  <div id="cutscene-card" title="Tap or press Space to skip">
-    <div id="cs-kicker">WORLD 1 BOSS</div>
-    <div id="cs-title">KING SLIME</div>
-    <div id="cs-sub">Ruler of the Emerald Keep</div>
-    <div id="cs-skip">Tap / Space to skip</div>
-  </div>
-
-  <div id="level-banner"></div>
-
-  <!-- Touch Controls -->
-  <div class="touch-controls mobile-show" id="touch-controls">
-    <div class="touch-cluster">
-      <button class="touch-btn" id="t-left" aria-label="Move Left">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="16,4 6,12 16,20"/></svg>
-      </button>
-      <button class="touch-btn" id="t-right" aria-label="Move Right">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="8,4 18,12 8,20"/></svg>
-      </button>
-    </div>
-    <div class="touch-cluster">
-      <button class="touch-btn" id="t-dash" aria-label="Dash">DASH</button>
-      <div class="jump-col">
-        <button class="touch-btn drop-btn" id="t-down" aria-label="Drop Through Platform">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="4,8 12,18 20,8"/></svg>
-        </button>
-        <button class="touch-btn jump-btn" id="t-jump" aria-label="Jump">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><polygon points="12,5 20,17 4,17"/></svg>
-        </button>
+  <main class="shell">
+    <header><div class="brand"><span class="logo" aria-hidden="true">×○</span><span>Perfectly Drawn</span></div><span class="badge">Unbeatable engine</span></header>
+    <p class="eyebrow">A tiny strategy test</p>
+    <h1>Make your<br>best move.</h1>
+    <p class="lede">You’re X. The engine is O. A perfect game always ends in a draw.</p>
+    <section class="card" aria-label="Tic Tac Toe game">
+      <div class="status-row"><div id="status" aria-live="polite">Your move — pick a square.</div><div id="engine-status">Starting engine…</div></div>
+      <div class="board" role="grid" aria-label="Tic Tac Toe board">
+        <button class="cell" role="gridcell" aria-label="Top left, empty" data-cell="0"></button><button class="cell" role="gridcell" aria-label="Top middle, empty" data-cell="1"></button><button class="cell" role="gridcell" aria-label="Top right, empty" data-cell="2"></button>
+        <button class="cell" role="gridcell" aria-label="Middle left, empty" data-cell="3"></button><button class="cell" role="gridcell" aria-label="Center, empty" data-cell="4"></button><button class="cell" role="gridcell" aria-label="Middle right, empty" data-cell="5"></button>
+        <button class="cell" role="gridcell" aria-label="Bottom left, empty" data-cell="6"></button><button class="cell" role="gridcell" aria-label="Bottom middle, empty" data-cell="7"></button><button class="cell" role="gridcell" aria-label="Bottom right, empty" data-cell="8"></button>
       </div>
-    </div>
-  </div>
-
-  <!-- Title / Level Select Overlay -->
-  <div class="overlay" id="overlay-title">
-    <div class="card">
-      <div class="card-header">
-        <div class="top-meta-row">
-          <span class="wallet-pill"><span class="coin-dot"></span><span id="menu-gold">0</span> Coins</span>
-          <span class="save-tag" id="save-status">● Auto-saved</span>
-        </div>
-        <h1>Skyward Run</h1>
-        <div class="menu-stats-row" id="total-stars-label">
-          <span class="menu-stat-pill stars" id="menu-stars-pill">★ 0/150</span>
-          <span class="menu-stat-pill won" id="menu-won-pill">✓ 0/50 Won</span>
-          <span class="menu-stat-pill bosses" id="menu-bosses-pill">👑 0/10 Bosses</span>
-        </div>
-      </div>
-      <div class="level-scroll" id="level-scroll"></div>
-      <div class="card-footer">
-        <div class="action-row">
-          <button class="btn-primary" id="btn-start">Play Level 1</button>
-          <button class="btn-shop" id="btn-open-shop">🛒 Shop<span class="shop-dot" id="shop-dot"></span></button>
-        </div>
-        <div class="controls-strip">
-          <span><span class="kbd">A/D</span> Move</span>
-          <span><span class="kbd">S/▼</span> Drop</span>
-          <span><span class="kbd">Space</span>/<span class="kbd">W</span> Double Jump</span>
-          <span><span class="kbd">Shift</span>/<span class="kbd">X</span> Dash</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Shop Overlay -->
-  <div class="overlay hidden" id="overlay-shop">
-    <div class="card compact">
-      <div class="card-header">
-        <div class="top-meta-row">
-          <span class="wallet-pill"><span class="coin-dot"></span><span id="shop-gold">0</span> Coins</span>
-          <button type="button" class="debit-btn" id="btn-shop-debit" title="Temporary infinite money (not saved)">💳 Debit: OFF</button>
-          <button type="button" class="dbg-btn" id="btn-open-debug" title="Open Game Debug Tool">🛠 Debug</button>
-          <span class="save-tag">● Auto-saved</span>
-        </div>
-        <h2>Upgrade Shop</h2>
-        <p>Every coin collected adds +1. Upgrade to beat the world bosses!</p>
-      </div>
-      <div class="shop-list" id="shop-list"></div>
-      <button class="btn-secondary" id="btn-close-shop">Back</button>
-    </div>
-  </div>
-
-
-  <!-- Game Debug Tool Overlay -->
-  <div class="overlay hidden" id="overlay-debug">
-    <div class="dbg-card">
-      <div class="dbg-head">
-        <h2>🛠 Game Debug Tool</h2>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <button type="button" class="btn-secondary" id="btn-dbg-reset" style="padding:6px 12px;font-size:12px;">Reset Defaults</button>
-          <button type="button" class="btn-secondary" id="btn-dbg-close" style="padding:6px 14px;font-size:12px;">Close</button>
-        </div>
-      </div>
-      <div class="dbg-tabs">
-        <button type="button" class="dbg-tab active" data-tab="dmg">Damage &amp; Upgrades</button>
-        <button type="button" class="dbg-tab" data-tab="mobs">All Mobs Preview</button>
-        <button type="button" class="dbg-tab" data-tab="tune">Upgrade Tuner</button>
-      </div>
-      <div class="dbg-body" id="dbg-body"></div>
-    </div>
-  </div>
-
-  <!-- Pause Overlay -->
-  <div class="overlay hidden" id="overlay-pause">
-    <div class="card compact">
-      <h2>Paused</h2>
-      <p>Your coins, upgrades, and stars save automatically.</p>
-      <button class="btn-primary" id="btn-resume" style="width:100%;">Resume</button>
-      <div class="btn-row">
-        <button class="btn-secondary" id="btn-pause-restart">Restart</button>
-        <button class="btn-secondary" id="btn-pause-menu">Levels</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Level Complete Overlay -->
-  <div class="overlay hidden" id="overlay-complete">
-    <div class="card compact">
-      <span class="badge" id="complete-badge">Stage Cleared</span>
-      <h2 id="complete-title">Sunny Path</h2>
-      <div id="complete-stars" style="font-size:32px;letter-spacing:6px;margin:2px 0 8px;color:#fbbf24;">★★★</div>
-      <div class="stats-grid">
-        <div class="stat-box"><div class="stat-label">Coins</div><div class="stat-value" id="stat-coins">0/0</div></div>
-        <div class="stat-box"><div class="stat-label">Bonus</div><div class="stat-value" id="stat-reward" style="color:#fde68a;">+0</div></div>
-        <div class="stat-box"><div class="stat-label">Hearts</div><div class="stat-value" id="stat-hp">5/5</div></div>
-      </div>
-      <div class="action-row">
-        <button class="btn-primary" id="btn-next-level">Next Level</button>
-        <button class="btn-shop" id="btn-complete-shop">🛒 Shop</button>
-      </div>
-      <div class="btn-row">
-        <button class="btn-secondary" id="btn-complete-replay">Replay</button>
-        <button class="btn-secondary" id="btn-complete-menu">Levels</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Game Over Overlay -->
-  <div class="overlay hidden" id="overlay-gameover">
-    <div class="card compact">
-      <span class="badge" style="background:rgba(248,113,113,0.18);color:#fca5a5;border-color:rgba(248,113,113,0.4);">Out of Hearts</span>
-      <h2>Game Over</h2>
-      <p id="gameover-msg">Healer refilled all hearts!</p>
-      <div class="action-row">
-        <button class="btn-primary" id="btn-retry">Try Again</button>
-        <button class="btn-shop" id="btn-go-shop">🛒 Shop</button>
-      </div>
-      <div class="btn-row">
-        <button class="btn-secondary" id="btn-go-menu">Levels</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<script src="game.js"></script>
+      <div class="actions"><button id="new-game" type="button">New game</button><button id="undo" type="button" disabled>Undo</button></div>
+      <div class="score" aria-label="Score"><div class="you"><strong id="wins">0</strong><span>You</span></div><div class="draw"><strong id="draws">0</strong><span>Draws</span></div><div class="engine"><strong id="losses">0</strong><span>Engine</span></div></div>
+    </section>
+    <footer>Every position is searched to the end. <a href="README.md">How it works</a></footer>
+  </main>
+  <script>
+  (function () {
+    var cells = document.querySelectorAll('.cell');
+    var status = document.getElementById('status');
+    var engineStatus = document.getElementById('engine-status');
+    var undoButton = document.getElementById('undo');
+    var board = [0,0,0,0,0,0,0,0,0];
+    var history = [];
+    var done = false;
+    var wasmBestMove = null;
+    var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    function outcome(state) {
+      var i, line, sum;
+      for (i=0;i<lines.length;i++) { line=lines[i]; sum=state[line[0]]+state[line[1]]+state[line[2]]; if(sum===3||sum===-3)return sum; }
+      for(i=0;i<9;i++)if(!state[i])return 0;
+      return 2;
+    }
+    function search(state, turn, depth) {
+      var result=outcome(state), i, score, best=turn===-1?-100:100;
+      if(result===1)return 10-depth;
+      if(result===-1)return depth-10;
+      if(result===2)return 0;
+      for(i=0;i<9;i++)if(!state[i]) { state[i]=turn; score=search(state,-turn,depth+1); state[i]=0; if(turn===-1?score>best:score<best)best=score; }
+      return best;
+    }
+    function fallbackMove(state) {
+      var i, score, best=100, move=-1;
+      for(i=0;i<9;i++)if(!state[i]) { state[i]=-1; score=search(state,1,1); state[i]=0; if(move<0||score<best){best=score;move=i;} }
+      return move;
+    }
+    function getMove() {
+      var x=0,o=0,i;
+      for(i=0;i<9;i++){if(board[i]===1)x|=1<<i;else if(board[i]===-1)o|=1<<i;}
+      return wasmBestMove ? wasmBestMove(x,o,0) : fallbackMove(board);
+    }
+    function setStatus(text){status.textContent=text;}
+    function render(winningLine) {
+      var i, symbol, labels=['Top left','Top middle','Top right','Middle left','Center','Middle right','Bottom left','Bottom middle','Bottom right'];
+      for(i=0;i<9;i++) { symbol=board[i]===1?'X':(board[i]===-1?'O':''); cells[i].textContent=symbol; cells[i].className='cell'+(symbol?' '+symbol.toLowerCase():'')+(winningLine&&winningLine.indexOf(i)!==-1?' winner':''); cells[i].disabled=!!board[i]||done; cells[i].setAttribute('aria-label',labels[i]+(symbol?', '+symbol:' , empty')); }
+      undoButton.disabled=history.length===0;
+    }
+    function finish(result) {
+      done=true;
+      if(result===1){setStatus('You found a way through. Nice try!');document.getElementById('wins').textContent=+document.getElementById('wins').textContent+1;}
+      else if(result===-1){setStatus('The engine takes this one.');document.getElementById('losses').textContent=+document.getElementById('losses').textContent+1;}
+      else {setStatus('A perfect draw. Play again?');document.getElementById('draws').textContent=+document.getElementById('draws').textContent+1;}
+      render(result===1||result===-1?winningCells():null);
+    }
+    function winningCells() { var i,line,sum; for(i=0;i<lines.length;i++){line=lines[i];sum=board[line[0]]+board[line[1]]+board[line[2]];if(sum===3||sum===-3)return line;}return null; }
+    function play(index) {
+      if(done||board[index])return;
+      history.push(board.slice()); board[index]=1;
+      if(outcome(board)){finish(outcome(board));return;}
+      setStatus('Engine is thinking…');render(null);
+      window.setTimeout(function(){var move=getMove();if(move>=0)board[move]=-1;var result=outcome(board);if(result)finish(result);else{setStatus('Your move — pick a square.');render(null);}},35);
+    }
+    for(var c=0;c<cells.length;c++)(function(button){button.addEventListener('click',function(){play(+button.getAttribute('data-cell'));});}(cells[c]));
+    document.getElementById('new-game').addEventListener('click',function(){board=[0,0,0,0,0,0,0,0,0];history=[];done=false;setStatus('Your move — pick a square.');render(null);});
+    undoButton.addEventListener('click',function(){if(!history.length)return;board=history.pop();done=false;setStatus('Your move — pick a square.');render(null);});
+    render(null);
+    if(typeof WebAssembly!=='undefined'&&window.fetch){
+      fetch('engine/minimax.wasm').then(function(response){if(!response.ok)throw new Error('WASM unavailable');return response.arrayBuffer();}).then(function(bytes){return WebAssembly.instantiate(bytes,{});}).then(function(result){wasmBestMove=result.instance.exports.best_move;engineStatus.textContent='WASM engine ready';}).catch(function(){engineStatus.textContent='JavaScript engine ready';});
+    } else engineStatus.textContent='JavaScript engine ready';
+  }());
+  </script>
 </body>
 </html>
