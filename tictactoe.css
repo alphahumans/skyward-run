@@ -61,6 +61,8 @@ body.lab-open { overflow:hidden; }
 .mode-tabs { max-width:440px;margin:0 auto 13px;display:flex;gap:5px;padding:4px;border:1px solid #28333c;border-radius:12px;background:#141b21; }
 .mode-tab { flex:1;min-height:36px;border:0;border-radius:8px;background:transparent;color:#87959d;font-size:11px;font-weight:750;cursor:pointer; }
 .mode-tab.active { background:#26332f;color:var(--mint); }
+.mode-tab #arena-live { display:inline-block;margin-left:5px;color:#ffc987;font-size:9px;text-transform:uppercase;letter-spacing:.04em; }
+.mode-tab #arena-live[hidden] { display:none; }
 .view-panel[hidden] { display:none; }
 .arena-card { max-width:620px;margin:0 auto;padding:20px;border:1px solid var(--line);border-radius:20px;background:rgba(23,30,38,.95);box-shadow:0 24px 70px rgba(0,0,0,.25); }
 .arena-title { display:flex;align-items:center;justify-content:space-between;gap:12px; }

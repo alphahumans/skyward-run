@@ -25,6 +25,7 @@
   var arenaView=document.getElementById('arena-view');
   var playTab=document.getElementById('play-tab');
   var arenaTab=document.getElementById('arena-tab');
+  var arenaLive=document.getElementById('arena-live');
   var arenaCells=document.querySelectorAll('.arena-cell');
   var arenaA=document.getElementById('arena-a');
   var arenaB=document.getElementById('arena-b');
@@ -57,6 +58,8 @@
   var arenaBoard=[0,0,0,0,0,0,0,0,0];
   var arenaTurnSide=1;
   var arenaLearned={};
+  var arenaSamplesA=0;
+  var arenaSamplesB=0;
   var arenaDelay=420;
   var models=[];
   var activeModelId='';
@@ -418,10 +421,11 @@
   }
 
   function updateArenaLabels() {
+    var hasNetwork=!!(getModel(arenaA.value)||getModel(arenaB.value));
     arenaALabel.textContent=modelLabel(arenaA.value)+' · A';arenaBLabel.textContent=modelLabel(arenaB.value)+' · B';
-    arenaLearn.disabled=!(getModel(arenaA.value)||getModel(arenaB.value));
-    if (arenaLearn.disabled) arenaLearn.checked=false;
-    arenaLearningStatus.textContent=arenaLearn.checked?'Learning on · exact move labels':'Learning off';
+    arenaLearn.disabled=arenaRunning||!hasNetwork;
+    if (!hasNetwork) arenaLearn.checked=false;
+    arenaLearningStatus.textContent=arenaLearn.checked?'Learning on · A '+arenaSamplesA+' / B '+arenaSamplesB+' examples':'Learning off';
   }
   function updateArenaUI() {
     var target=Math.max(1,parseInt(arenaCount.value,10)||25);
@@ -431,7 +435,8 @@
     arenaTurn.textContent=arenaRunning?'Running':(arenaSession?'Paused':'Ready');
     arenaLearn.disabled=arenaRunning||!(getModel(arenaA.value)||getModel(arenaB.value));
     arenaA.disabled=arenaRunning;arenaB.disabled=arenaRunning;arenaCount.disabled=arenaSession;
-    arenaLearningStatus.textContent=arenaLearn.checked?'Learning on · exact move labels':'Learning off';
+    arenaLearningStatus.textContent=arenaLearn.checked?'Learning on · A '+arenaSamplesA+' / B '+arenaSamplesB+' examples':'Learning off';
+    arenaLive.hidden=!arenaRunning;arenaLive.textContent='● live';
     arenaAWins.textContent=arenaScoreA;arenaBWins.textContent=arenaScoreB;arenaDraws.textContent=arenaScoreDraw;
     arenaALabel.textContent=modelLabel(arenaA.value)+' · A';arenaBLabel.textContent=modelLabel(arenaB.value)+' · B';
   }
@@ -446,6 +451,8 @@
   function noteArenaTeacher(model,state,side,target) {
     trainExample(model,state,side,target);model.examples++;
     arenaLearned[model.id]=true;
+    if (side===1) arenaSamplesA++;else arenaSamplesB++;
+    arenaLearningStatus.textContent='Learning on · A '+arenaSamplesA+' / B '+arenaSamplesB+' examples';
   }
   function finishArenaGame(result) {
     var i,model;
@@ -458,7 +465,7 @@
     if (arenaCompleted>=arenaGoal) {
       arenaRunning=false;arenaSession=false;arenaTurn.textContent='Finished';updateArenaUI();return;
     }
-    arenaBoard=[0,0,0,0,0,0,0,0,0];arenaTurnSide=1;arenaLearned={};renderArena(null);
+    arenaBoard=[0,0,0,0,0,0,0,0,0];arenaTurnSide=1;arenaLearned={};arenaSamplesA=0;arenaSamplesB=0;renderArena(null);
     if (arenaRunning) window.setTimeout(arenaStep,arenaDelay);
   }
   function arenaStep() {
@@ -481,7 +488,7 @@
     if (arenaRunning) return;
     if (!arenaSession) {
       arenaGoal=Math.max(1,Math.min(50000,parseInt(arenaCount.value,10)||25));arenaCount.value=arenaGoal;
-      arenaCompleted=0;arenaScoreA=0;arenaScoreB=0;arenaScoreDraw=0;arenaBoard=[0,0,0,0,0,0,0,0,0];arenaTurnSide=1;arenaLearned={};arenaSession=true;renderArena(null);
+      arenaCompleted=0;arenaScoreA=0;arenaScoreB=0;arenaScoreDraw=0;arenaBoard=[0,0,0,0,0,0,0,0,0];arenaTurnSide=1;arenaLearned={};arenaSamplesA=0;arenaSamplesB=0;arenaSession=true;renderArena(null);
     }
     arenaRunning=true;updateArenaUI();window.setTimeout(arenaStep,arenaDelay);
   }
@@ -493,7 +500,8 @@
     var isArena=mode==='arena';playerView.hidden=isArena;arenaView.hidden=!isArena;
     playTab.className='mode-tab'+(isArena?'':' active');arenaTab.className='mode-tab'+(isArena?' active':'');
     playTab.setAttribute('aria-selected',isArena?'false':'true');arenaTab.setAttribute('aria-selected',isArena?'true':'false');
-    if (!isArena) { if (arenaRunning) saveAllModels();arenaRunning=false;updateArenaUI(); }
+    /* Keep the arena ticking when the player switches back to a one-player game. */
+    if (!isArena) updateArenaUI();
   }
   function toggleLab(open) {
     if (open) {
