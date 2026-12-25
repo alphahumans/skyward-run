@@ -11,41 +11,61 @@
   <main class="shell">
     <header class="topbar">
       <div class="brand"><span class="logo" aria-hidden="true">×○</span><span>Perfectly Drawn</span></div>
-      <div class="top-actions">
-        <a class="back-link" href="index.html">← Skyward Run</a>
-        <button class="lab-toggle" id="open-lab" type="button" aria-expanded="false" aria-controls="trainer">Training lab <span aria-hidden="true">→</span></button>
-      </div>
+      <div class="top-actions"><a class="back-link" href="index.html">← Skyward Run</a><button class="lab-toggle" id="open-lab" type="button" aria-expanded="false" aria-controls="trainer">Training lab <span aria-hidden="true">→</span></button></div>
     </header>
-    <section class="intro">
-      <div><p class="eyebrow">Tic Tac Toe / perfect play</p><h1>Make your<br>best move.</h1></div>
-      <p class="lede">Play the exact engine, or train your own tiny neural network against it.</p>
+    <section class="intro"><div><p class="eyebrow">Tic Tac Toe / perfect play</p><h1>Make your<br>best move.</h1></div><p class="lede">Play an exact engine, train your own neural networks, or let the computers compete.</p></section>
+    <nav class="mode-tabs" aria-label="Game mode"><button id="play-tab" class="mode-tab active" type="button" aria-selected="true">You vs computer</button><button id="arena-tab" class="mode-tab" type="button" aria-selected="false">Computer arena</button></nav>
+    <section id="player-view" class="view-panel">
+      <section class="game-card" aria-label="Tic Tac Toe game">
+        <div class="status-row"><div id="status" aria-live="polite">Your move — pick a square.</div><div id="engine-status">Starting engine…</div></div>
+        <div class="board" id="board" role="grid" aria-label="Tic Tac Toe board">
+          <button class="cell" role="gridcell" aria-label="Top left, empty" data-cell="0"></button><button class="cell" role="gridcell" aria-label="Top middle, empty" data-cell="1"></button><button class="cell" role="gridcell" aria-label="Top right, empty" data-cell="2"></button>
+          <button class="cell" role="gridcell" aria-label="Middle left, empty" data-cell="3"></button><button class="cell" role="gridcell" aria-label="Center, empty" data-cell="4"></button><button class="cell" role="gridcell" aria-label="Middle right, empty" data-cell="5"></button>
+          <button class="cell" role="gridcell" aria-label="Bottom left, empty" data-cell="6"></button><button class="cell" role="gridcell" aria-label="Bottom middle, empty" data-cell="7"></button><button class="cell" role="gridcell" aria-label="Bottom right, empty" data-cell="8"></button>
+          <span class="win-line" id="win-line" aria-hidden="true"></span>
+        </div>
+        <div class="opponent-row"><label for="opponent">Playing against</label><select id="opponent"><option value="engine">Perfect engine</option></select></div>
+        <div class="actions"><button id="new-game" type="button">New game</button><button id="undo" type="button" disabled>Undo</button></div>
+        <div class="score" aria-label="Score"><div class="you"><strong id="wins">0</strong><span>You</span></div><div class="draw"><strong id="draws">0</strong><span>Draws</span></div><div class="engine"><strong id="losses">0</strong><span>Engine</span></div></div>
+      </section>
     </section>
-    <section class="game-card" aria-label="Tic Tac Toe game">
-      <div class="status-row"><div id="status" aria-live="polite">Your move — pick a square.</div><div id="engine-status">Starting engine…</div></div>
-      <div class="board" role="grid" aria-label="Tic Tac Toe board">
-        <button class="cell" role="gridcell" aria-label="Top left, empty" data-cell="0"></button><button class="cell" role="gridcell" aria-label="Top middle, empty" data-cell="1"></button><button class="cell" role="gridcell" aria-label="Top right, empty" data-cell="2"></button>
-        <button class="cell" role="gridcell" aria-label="Middle left, empty" data-cell="3"></button><button class="cell" role="gridcell" aria-label="Center, empty" data-cell="4"></button><button class="cell" role="gridcell" aria-label="Middle right, empty" data-cell="5"></button>
-        <button class="cell" role="gridcell" aria-label="Bottom left, empty" data-cell="6"></button><button class="cell" role="gridcell" aria-label="Bottom middle, empty" data-cell="7"></button><button class="cell" role="gridcell" aria-label="Bottom right, empty" data-cell="8"></button>
-      </div>
-      <div class="opponent-row"><label for="opponent">Playing against</label><select id="opponent"><option value="engine">Perfect engine</option><option value="model" disabled>Neural model (train first)</option></select></div>
-      <div class="actions"><button id="new-game" type="button">New game</button><button id="undo" type="button" disabled>Undo</button></div>
-      <div class="score" aria-label="Score"><div class="you"><strong id="wins">0</strong><span>You</span></div><div class="draw"><strong id="draws">0</strong><span>Draws</span></div><div class="engine"><strong id="losses">0</strong><span>Opponent</span></div></div>
+    <section id="arena-view" class="view-panel" hidden>
+      <section class="arena-card" aria-label="Computer versus computer arena">
+        <div class="arena-title"><div><p class="eyebrow">Autonomous matches</p><h2>Computer arena</h2></div><span class="arena-turn" id="arena-turn">Ready</span></div>
+        <p class="arena-copy">Set either side to the perfect engine or a saved neural model. Networks can learn exact engine moves while they play.</p>
+        <div class="arena-board board" id="arena-board" role="img" aria-label="Arena match board">
+          <span class="arena-cell"></span><span class="arena-cell"></span><span class="arena-cell"></span>
+          <span class="arena-cell"></span><span class="arena-cell"></span><span class="arena-cell"></span>
+          <span class="arena-cell"></span><span class="arena-cell"></span><span class="arena-cell"></span>
+          <span class="win-line" id="arena-win-line" aria-hidden="true"></span>
+        </div>
+        <div class="arena-controls">
+          <label>Side A · X<select id="arena-a"><option value="engine">Perfect engine</option></select></label>
+          <label>Side B · O<select id="arena-b"><option value="engine">Perfect engine</option></select></label>
+        </div>
+        <label class="learn-toggle"><input id="arena-learn" type="checkbox" disabled><span><strong>Let networks learn in the arena</strong><small>Each network trains on the engine’s best move during its turn.</small></span></label>
+        <div class="arena-run-row"><label for="arena-count">Matches</label><input id="arena-count" type="number" min="1" max="50000" value="25"><button id="arena-start" class="primary-button" type="button">Start arena</button><button id="arena-pause" class="secondary-button" type="button" disabled>Pause</button></div>
+        <div class="arena-progress"><span id="arena-progress">0 / 25 matches</span><span id="arena-learning-status">Learning off</span></div>
+        <div class="arena-score"><div><strong id="arena-a-wins">0</strong><span id="arena-a-label">Side A</span></div><div><strong id="arena-draws">0</strong><span>Draws</span></div><div><strong id="arena-b-wins">0</strong><span id="arena-b-label">Side B</span></div></div>
+      </section>
     </section>
-    <footer>Exact minimax teacher · neural weights stay in this browser</footer>
+    <footer>Exact minimax teacher · model files and weights stay in this browser</footer>
   </main>
   <div class="scrim" id="scrim" hidden></div>
   <aside class="trainer" id="trainer" aria-label="Neural network training lab" aria-hidden="true">
     <div class="trainer-head"><div><p class="eyebrow">Local model studio</p><h2>Training lab</h2></div><button id="close-lab" class="close-lab" type="button" aria-label="Close training lab">×</button></div>
-    <p class="trainer-copy">Train a small neural policy by playing simulated games against the exact engine. Its best move labels come from exhaustive minimax search.</p>
-    <div class="model-card"><div><span class="model-dot"></span><strong>Neural policy</strong></div><span id="model-state">Not trained yet</span></div>
-    <label class="field-label" for="game-count">Training games</label>
-    <div class="count-row"><input id="game-count" type="number" min="1" max="50000" step="1" value="500"><span>engine matches</span></div>
+    <p class="trainer-copy">Create separate model files, select one to continue training, or send any saved model into the arena.</p>
+    <div class="model-toolbar"><label class="field-label" for="model-select">Model file</label><select id="model-select" aria-label="Select neural network model"><option value="">No models yet</option></select></div>
+    <div class="create-model-row"><input id="model-name" type="text" maxlength="32" value="New model" aria-label="New model name"><button id="create-model" class="secondary-button" type="button">＋ Create</button></div>
+    <div class="model-card"><div><span class="model-dot"></span><strong id="active-model-title">No model selected</strong></div><span id="model-state">Create a model to begin</span></div>
+    <label class="field-label" for="game-count">Training matches for this model</label>
+    <div class="count-row"><input id="game-count" type="number" min="1" max="50000" step="1" value="500"><span>engine matches total</span></div>
     <div class="progress-track" aria-hidden="true"><div id="progress-fill"></div></div>
     <div class="progress-meta"><span id="progress-text">0 / 500 games</span><span id="example-count">0 move examples</span></div>
-    <div class="train-actions"><button id="start-training" class="primary-button" type="button">Start training</button><button id="pause-training" class="secondary-button" type="button" disabled>Pause</button></div>
-    <button id="play-model" class="play-model" type="button" disabled>Play against trained model <span>↗</span></button>
-    <div class="lab-note"><strong>About this model</strong><p>Training improves its play, but a neural network can still make mistakes. The perfect engine stays available as a separate opponent.</p></div>
-    <div class="privacy-note"><span aria-hidden="true">◉</span> Weights are saved in a cookie on this device. No server or account is involved.</div>
+    <div class="train-actions"><button id="start-training" class="primary-button" type="button" disabled>Start training</button><button id="pause-training" class="secondary-button" type="button" disabled>Pause</button></div>
+    <button id="play-model" class="play-model" type="button" disabled>Play against selected model <span>↗</span></button>
+    <div class="lab-note"><strong>About neural play</strong><p>The exact engine labels training moves. A neural network can still make mistakes; the engine remains available as a separate opponent.</p></div>
+    <div class="privacy-note"><span aria-hidden="true">◉</span> Each model’s weights are saved in a separate cookie on this device. No server or account is involved.</div>
   </aside>
   <script src="tictactoe.js"></script>
 </body>

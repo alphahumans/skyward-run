@@ -1,86 +1,96 @@
 (function () {
-  var cells = document.querySelectorAll('.cell');
-  var status = document.getElementById('status');
-  var engineStatus = document.getElementById('engine-status');
-  var undoButton = document.getElementById('undo');
-  var opponentSelect = document.getElementById('opponent');
-  var panel = document.getElementById('trainer');
-  var scrim = document.getElementById('scrim');
-  var openLab = document.getElementById('open-lab');
-  var closeLab = document.getElementById('close-lab');
-  var startButton = document.getElementById('start-training');
-  var pauseButton = document.getElementById('pause-training');
-  var playModelButton = document.getElementById('play-model');
-  var gameCountInput = document.getElementById('game-count');
-  var progressFill = document.getElementById('progress-fill');
-  var progressText = document.getElementById('progress-text');
-  var exampleCount = document.getElementById('example-count');
-  var modelState = document.getElementById('model-state');
-  var modelDot = document.querySelector('.model-dot');
-  var board = [0,0,0,0,0,0,0,0,0];
-  var history = [];
-  var done = false;
-  var busy = false;
-  var training = false;
-  var trainingGoal = 500;
-  var net = null;
-  var completedGames = 0;
-  var examplesSeen = 0;
-  var wasmBestMove = null;
-  var lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-  var hiddenCount = 8;
-  var cookieName = 'perfectly_drawn_model';
+  var cells=document.querySelectorAll('.cell');
+  var status=document.getElementById('status');
+  var engineStatus=document.getElementById('engine-status');
+  var undoButton=document.getElementById('undo');
+  var opponentSelect=document.getElementById('opponent');
+  var panel=document.getElementById('trainer');
+  var scrim=document.getElementById('scrim');
+  var openLab=document.getElementById('open-lab');
+  var closeLab=document.getElementById('close-lab');
+  var modelSelect=document.getElementById('model-select');
+  var modelNameInput=document.getElementById('model-name');
+  var createModelButton=document.getElementById('create-model');
+  var startButton=document.getElementById('start-training');
+  var pauseButton=document.getElementById('pause-training');
+  var playModelButton=document.getElementById('play-model');
+  var gameCountInput=document.getElementById('game-count');
+  var progressFill=document.getElementById('progress-fill');
+  var progressText=document.getElementById('progress-text');
+  var exampleCount=document.getElementById('example-count');
+  var modelState=document.getElementById('model-state');
+  var activeModelTitle=document.getElementById('active-model-title');
+  var modelDot=document.querySelector('.model-dot');
+  var playerView=document.getElementById('player-view');
+  var arenaView=document.getElementById('arena-view');
+  var playTab=document.getElementById('play-tab');
+  var arenaTab=document.getElementById('arena-tab');
+  var arenaCells=document.querySelectorAll('.arena-cell');
+  var arenaA=document.getElementById('arena-a');
+  var arenaB=document.getElementById('arena-b');
+  var arenaLearn=document.getElementById('arena-learn');
+  var arenaCount=document.getElementById('arena-count');
+  var arenaStart=document.getElementById('arena-start');
+  var arenaPause=document.getElementById('arena-pause');
+  var arenaProgress=document.getElementById('arena-progress');
+  var arenaLearningStatus=document.getElementById('arena-learning-status');
+  var arenaTurn=document.getElementById('arena-turn');
+  var arenaAWins=document.getElementById('arena-a-wins');
+  var arenaBWins=document.getElementById('arena-b-wins');
+  var arenaDraws=document.getElementById('arena-draws');
+  var arenaALabel=document.getElementById('arena-a-label');
+  var arenaBLabel=document.getElementById('arena-b-label');
+  var board=[0,0,0,0,0,0,0,0,0];
+  var history=[];
+  var done=false;
+  var busy=false;
+  var training=false;
+  var trainingGoal=0;
+  var trainingModelId='';
+  var arenaRunning=false;
+  var arenaSession=false;
+  var arenaGoal=25;
+  var arenaCompleted=0;
+  var arenaScoreA=0;
+  var arenaScoreB=0;
+  var arenaScoreDraw=0;
+  var arenaBoard=[0,0,0,0,0,0,0,0,0];
+  var arenaTurnSide=1;
+  var arenaLearned={};
+  var arenaDelay=420;
+  var models=[];
+  var activeModelId='';
+  var wasmBestMove=null;
+  var wasmModule=null;
+  var wasmNNReady=false;
+  var wasmActiveModelId='';
+  var savedScrollY=0;
+  var hiddenCount=8;
+  var weightCount=9*hiddenCount*2+hiddenCount+9;
+  var indexCookie='pd_model_index';
+  var legacyCookie='perfectly_drawn_model';
+  var lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 
-  function outcome(state) {
-    var i, line, sum;
-    for (i=0;i<lines.length;i++) {
-      line=lines[i]; sum=state[line[0]]+state[line[1]]+state[line[2]];
-      if (sum===3 || sum===-3) return sum;
-    }
-    for (i=0;i<9;i++) if (!state[i]) return 0;
-    return 2;
+  function getModel(id) {
+    var i;
+    for (i=0;i<models.length;i++) if (models[i].id===id) return models[i];
+    return null;
   }
-
-  /* Scores are from X's point of view: X maximizes, O minimizes. */
-  function search(state, turn, depth) {
-    var result=outcome(state), i, score, best=turn===1?-100:100;
-    if (result===1) return 10-depth;
-    if (result===-1) return depth-10;
-    if (result===2) return 0;
-    for (i=0;i<9;i++) if (!state[i]) {
-      state[i]=turn;
-      score=search(state,-turn,depth+1);
-      state[i]=0;
-      if (turn===1 ? score>best : score<best) best=score;
+  function activeModel() { return getModel(activeModelId); }
+  function modelLabel(id) { var model=getModel(id);return model?model.name:'Perfect engine'; }
+  function getCookie(name) {
+    var all=document.cookie?document.cookie.split(';'):[], i, pair;
+    for (i=0;i<all.length;i++) {
+      pair=all[i].replace(/^\s+/, '').split('=');
+      if (pair[0]===name) return decodeURIComponent(pair.slice(1).join('='));
     }
-    return best;
+    return null;
   }
-
-  function perfectMove(state, side) {
-    var x=0, o=0, i, score, best=side===1?-100:100, move=-1;
-    if (wasmBestMove) {
-      for (i=0;i<9;i++) {
-        if (state[i]===1) x|=1<<i;
-        else if (state[i]===-1) o|=1<<i;
-      }
-      return wasmBestMove(x,o,side===1?1:0);
-    }
-    for (i=0;i<9;i++) if (!state[i]) {
-      state[i]=side;
-      score=search(state,-side,1);
-      state[i]=0;
-      if (move<0 || (side===1 ? score>best : score<best)) { best=score; move=i; }
-    }
-    return move;
+  function setCookie(name,value) {
+    document.cookie=name+'='+encodeURIComponent(value)+'; max-age=31536000; path=/; SameSite=Lax';
+    return document.cookie.indexOf(name+'=')!==-1;
   }
-
-  function sigmoidTanh(value) {
-    if (Math.tanh) return Math.tanh(value);
-    var e=Math.exp(2*value);
-    return (e-1)/(e+1);
-  }
-
-  function makeNetwork() {
+  function newNetwork() {
     var model={w1:[],b1:[],w2:[],b2:[]}, i;
     for (i=0;i<9*hiddenCount;i++) model.w1.push((Math.random()*2-1)*0.22);
     for (i=0;i<hiddenCount;i++) model.b1.push((Math.random()*2-1)*0.08);
@@ -88,232 +98,445 @@
     for (i=0;i<9;i++) model.b2.push(0);
     return model;
   }
-
-  function encodeState(state, side) {
-    var input=[], i;
-    for (i=0;i<9;i++) input.push(state[i]===side?1:(state[i]===-side?-1:0));
-    return input;
+  function flattenNetwork(model) { return model.w1.concat(model.b1,model.w2,model.b2); }
+  function unflattenNetwork(values) {
+    var model={w1:[],b1:[],w2:[],b2:[]}, i=0;
+    model.w1=values.slice(i,i+9*hiddenCount);i+=9*hiddenCount;
+    model.b1=values.slice(i,i+hiddenCount);i+=hiddenCount;
+    model.w2=values.slice(i,i+9*hiddenCount);i+=9*hiddenCount;
+    model.b2=values.slice(i,i+9);
+    return model;
+  }
+  function readWasmNetwork() {
+    var values=[], i;
+    for (i=0;i<wasmModule.nn_weight_count();i++) values.push(wasmModule.nn_get_weight(i));
+    return unflattenNetwork(values);
+  }
+  function writeWasmNetwork(model) {
+    var values=flattenNetwork(model), i;
+    for (i=0;i<values.length;i++) wasmModule.nn_set_weight(i,values[i]);
+  }
+  function syncWasmModel() {
+    var model;
+    if (!wasmNNReady || !wasmActiveModelId) return;
+    model=getModel(wasmActiveModelId);
+    if (model) model.net=readWasmNetwork();
+  }
+  function activateModel(model) {
+    if (!wasmNNReady || !model || wasmActiveModelId===model.id) return;
+    syncWasmModel();
+    writeWasmNetwork(model.net);
+    wasmActiveModelId=model.id;
+  }
+  function createModel(name,net,games,examples,id) {
+    var clean=(name||'').replace(/^\s+|\s+$/g,'').slice(0,32);
+    if (!clean) clean='Model '+(models.length+1);
+    id=id||('m'+(new Date().getTime().toString(36))+(Math.floor(Math.random()*10000).toString(36)));
+    var model={id:id,name:clean,net:net||newNetwork(),games:games||0,examples:examples||0};
+    models.push(model);activeModelId=id;renderModelLists();modelSelect.value=id;updateTrainingUI();saveAllModels();
+    return model;
+  }
+  function loadModels() {
+    var raw=getCookie(indexCookie), data, i, metadata, weights, legacy;
+    if (raw) {
+      try {
+        data=JSON.parse(raw);
+        if (data && data.v===1 && data.models) {
+          for (i=0;i<data.models.length;i++) {
+            metadata=data.models[i];weights=getCookie('pd_weights_'+metadata.id);
+            if (!weights) continue;
+            try { weights=JSON.parse(weights); } catch (ignoreWeight) { weights=null; }
+            if (weights && weights.length===weightCount) models.push({id:metadata.id,name:metadata.name,net:unflattenNetwork(weights),games:metadata.games||0,examples:metadata.examples||0});
+          }
+          activeModelId=getModel(data.active)?data.active:(models.length?models[0].id:'');
+        }
+      } catch (ignoreIndex) {}
+    }
+    if (!models.length) {
+      legacy=getCookie(legacyCookie);
+      if (legacy) {
+        try {
+          data=JSON.parse(legacy);
+          if (data.net && data.net.w1 && data.net.w1.length===9*hiddenCount) createModel('Imported model',data.net,data.games||0,data.examples||0,'m_imported');
+        } catch (ignoreLegacy) {}
+      }
+    }
+    renderModelLists();
+  }
+  function saveAllModels() {
+    var i, model, metadata=[];
+    syncWasmModel();
+    for (i=0;i<models.length;i++) {
+      model=models[i];
+      setCookie('pd_weights_'+model.id,JSON.stringify(flattenNetwork(model.net)));
+      metadata.push({id:model.id,name:model.name,games:model.games,examples:model.examples});
+    }
+    setCookie(indexCookie,JSON.stringify({v:1,active:activeModelId,models:metadata}));
   }
 
-  function forward(model, input) {
-    var hidden=[], logits=[], i, j, total, max=-Infinity, sum=0, probabilities=[];
-    for (i=0;i<hiddenCount;i++) {
-      total=model.b1[i];
-      for (j=0;j<9;j++) total+=model.w1[i*9+j]*input[j];
-      hidden[i]=sigmoidTanh(total);
+  function outcome(state) {
+    var i, line, a, b, c, empty=false;
+    for (i=0;i<lines.length;i++) {
+      line=lines[i];a=state[line[0]];b=state[line[1]];c=state[line[2]];
+      if (a!==0 && a===b && b===c) return a;
     }
-    for (i=0;i<9;i++) {
-      total=model.b2[i];
-      for (j=0;j<hiddenCount;j++) total+=model.w2[i*hiddenCount+j]*hidden[j];
-      logits[i]=total;
-      if (total>max) max=total;
-    }
-    for (i=0;i<9;i++) { probabilities[i]=Math.exp(logits[i]-max); sum+=probabilities[i]; }
-    for (i=0;i<9;i++) probabilities[i]/=sum;
-    return {hidden:hidden,probabilities:probabilities};
+    for (i=0;i<9;i++) if (!state[i]) { empty=true;break; }
+    return empty?0:2;
   }
-
-  function networkMove(state, side, explore) {
-    var input=encodeState(state,side), pass=forward(net,input), i, best=-1, bestScore=-Infinity;
-    if (explore && Math.random()<0.16) {
-      var open=[];
-      for (i=0;i<9;i++) if (!state[i]) open.push(i);
-      return open[Math.floor(Math.random()*open.length)];
-    }
-    for (i=0;i<9;i++) if (!state[i] && pass.probabilities[i]>bestScore) {
-      bestScore=pass.probabilities[i]; best=i;
+  /* X maximizes this score; O minimizes it. */
+  function search(state,turn,depth) {
+    var result=outcome(state),i,score,best=turn===1?-100:100;
+    if (result===1) return 10-depth;
+    if (result===-1) return depth-10;
+    if (result===2) return 0;
+    for (i=0;i<9;i++) if (!state[i]) {
+      state[i]=turn;score=search(state,-turn,depth+1);state[i]=0;
+      if (turn===1?score>best:score<best) best=score;
     }
     return best;
   }
-
-  function trainExample(state, side, target) {
-    var input=encodeState(state,side), epoch, pass, delta, hiddenDelta, i, j, k, total;
+  function masksFor(state) {
+    var x=0,o=0,i;
+    for (i=0;i<9;i++) { if (state[i]===1) x|=1<<i;else if (state[i]===-1) o|=1<<i; }
+    return {x:x,o:o};
+  }
+  function perfectMove(state,side) {
+    var mask,x=0,o=0,i,score,best=side===1?-100:100,move=-1;
+    if (wasmBestMove) {
+      mask=masksFor(state);x=mask.x;o=mask.o;
+      return wasmBestMove(x,o,side===1?1:0);
+    }
+    for (i=0;i<9;i++) if (!state[i]) {
+      state[i]=side;score=search(state,-side,1);state[i]=0;
+      if (move<0 || (side===1?score>best:score<best)) { best=score;move=i; }
+    }
+    return move;
+  }
+  function encodeState(state,side) {
+    var input=[],i;
+    for (i=0;i<9;i++) input.push(state[i]===side?1:(state[i]===-side?-1:0));
+    return input;
+  }
+  function tanhFast(value) {
+    var x2;
+    if (value>3) return 0.995;
+    if (value<-3) return -0.995;
+    x2=value*value;
+    return value*(27+x2)/(27+9*x2);
+  }
+  function forward(model,input) {
+    var hidden=[],output=[],i,j,total;
+    for (i=0;i<hiddenCount;i++) {
+      total=model.b1[i];for (j=0;j<9;j++) total+=model.w1[i*9+j]*input[j];hidden[i]=tanhFast(total);
+    }
+    for (i=0;i<9;i++) {
+      total=model.b2[i];for (j=0;j<hiddenCount;j++) total+=model.w2[i*hiddenCount+j]*hidden[j];output[i]=tanhFast(total);
+    }
+    return {hidden:hidden,output:output};
+  }
+  function networkMove(model,state,side,explore) {
+    var mask,i,pass,input,best=-1,bestValue=-Infinity,open=[];
+    if (!model) return perfectMove(state,side);
+    for (i=0;i<9;i++) if (!state[i]) open.push(i);
+    if (!open.length) return -1;
+    if (explore && Math.random()<0.16) return open[Math.floor(Math.random()*open.length)];
+    if (wasmNNReady) {
+      activateModel(model);mask=masksFor(state);
+      return wasmModule.nn_predict(mask.x,mask.o,side===1?1:0);
+    }
+    input=encodeState(state,side);pass=forward(model.net,input);
+    for (i=0;i<9;i++) if (!state[i] && pass.output[i]>bestValue) { bestValue=pass.output[i];best=i; }
+    return best;
+  }
+  function trainExample(model,state,side,target) {
+    var mask,input,epoch,pass,delta,hiddenDelta,i,j,total,expected;
+    if (!model || target<0) return;
+    if (wasmNNReady) {
+      activateModel(model);mask=masksFor(state);
+      wasmModule.nn_train_position(mask.x,mask.o,side===1?1:0,target);
+      return;
+    }
+    input=encodeState(state,side);
     for (epoch=0;epoch<2;epoch++) {
-      pass=forward(net,input); delta=[]; hiddenDelta=[];
-      for (i=0;i<9;i++) delta[i]=pass.probabilities[i]-(i===target?1:0);
+      pass=forward(model.net,input);delta=[];hiddenDelta=[];
+      for (i=0;i<9;i++) { expected=i===target?1:-1;delta[i]=(pass.output[i]-expected)*(1-pass.output[i]*pass.output[i]); }
       for (j=0;j<hiddenCount;j++) {
-        total=0;
-        for (i=0;i<9;i++) total+=delta[i]*net.w2[i*hiddenCount+j];
+        total=0;for (i=0;i<9;i++) total+=delta[i]*model.net.w2[i*hiddenCount+j];
         hiddenDelta[j]=total*(1-pass.hidden[j]*pass.hidden[j]);
       }
       for (i=0;i<9;i++) {
-        for (j=0;j<hiddenCount;j++) net.w2[i*hiddenCount+j]-=0.14*delta[i]*pass.hidden[j];
-        net.b2[i]-=0.14*delta[i];
+        for (j=0;j<hiddenCount;j++) model.net.w2[i*hiddenCount+j]-=0.14*delta[i]*pass.hidden[j];
+        model.net.b2[i]-=0.14*delta[i];
       }
       for (j=0;j<hiddenCount;j++) {
-        for (k=0;k<9;k++) net.w1[j*9+k]-=0.08*hiddenDelta[j]*input[k];
-        net.b1[j]-=0.08*hiddenDelta[j];
+        for (i=0;i<9;i++) model.net.w1[j*9+i]-=0.08*hiddenDelta[j]*input[i];
+        model.net.b1[j]-=0.08*hiddenDelta[j];
       }
     }
   }
 
-  function loadCookie() {
-    var all=document.cookie?document.cookie.split(';'):[], i, pair, text, saved;
-    for (i=0;i<all.length;i++) {
-      pair=all[i].replace(/^\s+/, '').split('=');
-      if (pair[0]!==cookieName) continue;
-      try {
-        text=decodeURIComponent(pair.slice(1).join('=')); saved=JSON.parse(text);
-        if (saved.v===1 && saved.net && saved.net.w1.length===9*hiddenCount && saved.net.w2.length===9*hiddenCount) {
-          net=saved.net; completedGames=saved.games||0; examplesSeen=saved.examples||0; return;
-        }
-      } catch (ignore) {}
+  function activeGameModel() { return getModel(opponentSelect.value); }
+  function renderModelLists() {
+    var selects=[modelSelect,opponentSelect,arenaA,arenaB],i,j,select,previous,option,model;
+    for (i=0;i<selects.length;i++) {
+      select=selects[i];previous=select.value;
+      if (select===opponentSelect) select.innerHTML='<option value="engine">Perfect engine</option>';
+      else select.innerHTML='';
+      if (select===modelSelect && !models.length) { option=document.createElement('option');option.value='';option.textContent='No models yet';select.appendChild(option); }
+      for (j=0;j<models.length;j++) {
+        model=models[j];option=document.createElement('option');option.value=model.id;
+        option.textContent=model.name+(model.games?' · '+model.games:' · untrained');
+        if (select===opponentSelect && model.games<1) option.disabled=true;
+        select.appendChild(option);
+      }
+      if (select===modelSelect) select.value=getModel(previous)?previous:activeModelId;
+      else if (select===opponentSelect) select.value=(previous==='engine'||getModel(previous))?previous:'engine';
+      else select.value=(previous==='engine'||getModel(previous))?previous:'engine';
     }
+    updateArenaLabels();
   }
-
-  function saveCookie() {
-    if (!net) return false;
-    var value=encodeURIComponent(JSON.stringify({v:1,net:net,games:completedGames,examples:examplesSeen}));
-    document.cookie=cookieName+'='+value+'; max-age=31536000; path=/; SameSite=Lax';
-    return document.cookie.indexOf(cookieName+'=')!==-1;
-  }
-
   function updateTrainingUI(message) {
-    var goal=Math.max(1,parseInt(gameCountInput.value,10)||500), ratio=Math.min(1,completedGames/goal);
-    progressFill.style.width=(ratio*100)+'%';
-    progressText.textContent=completedGames+' / '+goal+' games';
-    exampleCount.textContent=examplesSeen+' move examples';
-    startButton.disabled=training;
+    var model=activeModel(),goal=Math.max(1,parseInt(gameCountInput.value,10)||500),ratio=0;
+    createModelButton.disabled=training;
+    modelSelect.disabled=training;
+    startButton.disabled=!model||training;
     pauseButton.disabled=!training;
     pauseButton.textContent=training?'Pause':'Paused';
-    modelDot.className='model-dot'+(training?' busy':(completedGames?' ready':''));
-    modelState.textContent=training?'Training…':(completedGames?completedGames+' games learned':'Not trained yet');
-    playModelButton.disabled=!completedGames || training;
-    opponentSelect.options[1].disabled=!completedGames;
-    opponentSelect.options[1].text=completedGames?'Trained neural model ('+completedGames+' games)':'Neural model (train first)';
+    if (!model) {
+      activeModelTitle.textContent='No model selected';modelState.textContent='Create a model to begin';
+      progressText.textContent='0 / '+goal+' games';exampleCount.textContent='0 move examples';progressFill.style.width='0%';
+      playModelButton.disabled=true;modelDot.className='model-dot';
+      if (message) modelState.textContent=message;
+      return;
+    }
+    ratio=Math.min(1,model.games/goal);
+    activeModelTitle.textContent=model.name;
+    modelState.textContent=training&&trainingModelId===model.id?'Training…':(model.games?model.games+' games learned':'Ready to train');
+    progressText.textContent=model.games+' / '+goal+' games';exampleCount.textContent=model.examples+' move examples';
+    progressFill.style.width=(ratio*100)+'%';playModelButton.disabled=!model.games||training;
+    modelDot.className='model-dot'+(training&&trainingModelId===model.id?' busy':(model.games?' ready':''));
     if (message) modelState.textContent=message;
   }
-
-  function trainOneGame() {
-    var state=[0,0,0,0,0,0,0,0,0], turn=1, result=0, target, action, snapshot, attempts=0;
-    while (!result && attempts<9) {
-      if (turn===1) {
-        action=perfectMove(state,1);
-        if (action<0) break;
-        state[action]=1; turn=-1;
-      } else {
-        target=perfectMove(state,-1);
-        if (target<0) break;
-        snapshot=state.slice();
-        trainExample(snapshot,-1,target);
-        examplesSeen++;
-        action=networkMove(state,-1,true);
-        if (action<0) action=target;
-        state[action]=-1; turn=1;
-      }
-      result=outcome(state); attempts++;
-    }
-    completedGames++;
+  function createSelectedModel() {
+    var name=modelNameInput.value;createModel(name);modelNameInput.value='';
+  }
+  function changeActiveModel() {
+    syncWasmModel();activeModelId=modelSelect.value;updateTrainingUI();
   }
 
+  function trainGame(model) {
+    var state=[0,0,0,0,0,0,0,0,0],turn=1,result=0,target,action,snapshot,plies=0;
+    while (!result && plies<9) {
+      if (turn===1) { action=perfectMove(state,1);if (action<0) break;state[action]=1;turn=-1; }
+      else {
+        target=perfectMove(state,-1);if (target<0) break;
+        snapshot=state.slice();trainExample(model,snapshot,-1,target);model.examples++;
+        action=networkMove(model,state,-1,true);if (action<0) action=target;
+        state[action]=-1;turn=1;
+      }
+      result=outcome(state);plies++;
+    }
+    model.games++;
+  }
   function trainBatch() {
-    var count=0;
-    if (!training) return;
-    while (training && count<6 && completedGames<trainingGoal) { trainOneGame(); count++; }
-    saveCookie();
-    updateTrainingUI();
-    if (completedGames>=trainingGoal) {
-      training=false; saveCookie(); updateTrainingUI('Training complete · saved on this device'); return;
+    var model=getModel(trainingModelId),count=0;
+    if (!training || !model) return;
+    while (training && count<8 && model.games<trainingGoal) { trainGame(model);count++; }
+    updateTrainingUI();renderModelLists();saveAllModels();
+    if (model.games>=trainingGoal) {
+      training=false;renderModelLists();updateTrainingUI('Training complete · weights saved in a cookie');saveAllModels();return;
     }
     if (training) window.setTimeout(trainBatch,0);
   }
-
   function startTraining() {
-    if (!net) net=makeNetwork();
-    trainingGoal=Math.max(1,Math.min(50000,parseInt(gameCountInput.value,10)||500));
-    gameCountInput.value=trainingGoal;
-    if (trainingGoal<=completedGames) { updateTrainingUI('Already trained through that many games'); return; }
-    training=true; updateTrainingUI('Training…'); window.setTimeout(trainBatch,0);
+    var model=activeModel(),goal;
+    if (!model) return;
+    goal=Math.max(1,Math.min(50000,parseInt(gameCountInput.value,10)||500));
+    gameCountInput.value=goal;
+    if (goal<=model.games) { updateTrainingUI('Already trained through that many games');return; }
+    trainingGoal=goal;trainingModelId=model.id;training=true;updateTrainingUI('Training…');window.setTimeout(trainBatch,0);
   }
-
   function pauseTraining() {
     if (!training) return;
-    training=false;
-    var saved=saveCookie();
-    updateTrainingUI(saved?'Paused · weights saved':'Paused · cookie storage unavailable');
+    training=false;saveAllModels();updateTrainingUI('Paused · weights saved in a cookie');
   }
 
+  function updateOpponentScoreLabel() {
+    var model=activeGameModel();document.querySelector('.score .engine span').textContent=model?model.name:'Engine';
+  }
   function setStatus(text) { status.textContent=text; }
-  function currentOpponentName() { return opponentSelect.value==='model'?'neural model':'perfect engine'; }
   function render(winningLine) {
-    var i, symbol, labels=['Top left','Top middle','Top right','Middle left','Center','Middle right','Bottom left','Bottom middle','Bottom right'];
+    var i,symbol,labels=['Top left','Top middle','Top right','Middle left','Center','Middle right','Bottom left','Bottom middle','Bottom right'];
     for (i=0;i<9;i++) {
       symbol=board[i]===1?'X':(board[i]===-1?'O':'');
-      cells[i].textContent=symbol;
-      cells[i].className='cell'+(symbol?' '+symbol.toLowerCase():'')+(winningLine&&winningLine.indexOf(i)!==-1?' winner':'');
-      cells[i].disabled=!!board[i]||done||busy;
-      cells[i].setAttribute('aria-label',labels[i]+(symbol?', '+symbol:', empty'));
+      cells[i].textContent=symbol;cells[i].className='cell'+(symbol?' '+symbol.toLowerCase():'')+(winningLine&&winningLine.indexOf(i)!==-1?' winner':'');
+      cells[i].disabled=!!board[i]||done||busy;cells[i].setAttribute('aria-label',labels[i]+(symbol?', '+symbol:', empty'));
     }
+    drawLine(document.getElementById('win-line'),winningLine);
     undoButton.disabled=history.length===0||busy;
   }
-  function winningCells() {
-    var i, line, sum;
-    for (i=0;i<lines.length;i++) { line=lines[i];sum=board[line[0]]+board[line[1]]+board[line[2]];if(sum===3||sum===-3)return line; }
+  function drawLine(bar,line) {
+    var angle=0,width='72%';
+    if (!bar || !line) { if (bar) bar.className='win-line';return; }
+    if (line[0]===0&&line[1]===4&&line[2]===8) { angle=45;width='102%';bar.style.left='50%';bar.style.top='50%'; }
+    else if (line[0]===2&&line[1]===4&&line[2]===6) { angle=-45;width='102%';bar.style.left='50%';bar.style.top='50%'; }
+    else if (line[0]%3===line[1]%3&&line[1]%3===line[2]%3) { angle=90;width='72%';bar.style.left=(16.6667+(line[0]%3)*33.3333)+'%';bar.style.top='50%'; }
+    else { bar.style.left='50%';bar.style.top=(16.6667+Math.floor(line[0]/3)*33.3333)+'%'; }
+    bar.style.width=width;bar.style.transform='translate(-50%,-50%) rotate('+angle+'deg)';bar.className='win-line show';
+  }
+  function winningLine(state) {
+    var i,line,a;
+    for (i=0;i<lines.length;i++) { line=lines[i];a=state[line[0]];if (a!==0&&a===state[line[1]]&&a===state[line[2]]) return line; }
     return null;
   }
   function finish(result) {
     done=true;
-    if (result===1) { setStatus('You won this game.'); document.getElementById('wins').textContent=+document.getElementById('wins').textContent+1; }
-    else if (result===-1) { setStatus('The '+currentOpponentName()+' wins this one.'); document.getElementById('losses').textContent=+document.getElementById('losses').textContent+1; }
-    else { setStatus('A perfect draw. Play again?'); document.getElementById('draws').textContent=+document.getElementById('draws').textContent+1; }
-    render(result===1||result===-1?winningCells():null);
+    if (result===1) { setStatus('You won this game.');document.getElementById('wins').textContent=+document.getElementById('wins').textContent+1; }
+    else if (result===-1) { setStatus('The '+(activeGameModel()?activeGameModel().name:'perfect engine')+' wins this one.');document.getElementById('losses').textContent=+document.getElementById('losses').textContent+1; }
+    else if (result===2) { setStatus('A perfect draw. Play again?');document.getElementById('draws').textContent=+document.getElementById('draws').textContent+1; }
+    render(winningLine(board));
   }
-  function makeOpponentMove() {
-    var move, result;
-    busy=true; setStatus(opponentSelect.value==='model'?'Neural model is thinking…':'Engine is thinking…'); render(null);
+  function newGame() {
+    board=[0,0,0,0,0,0,0,0,0];history=[];done=false;busy=false;updateOpponentScoreLabel();setStatus('Your move — pick a square.');render(null);
+  }
+  function opponentMove() {
+    var model=activeGameModel(),move,result;
+    busy=true;setStatus('Computer is thinking…');render(null);
     window.setTimeout(function () {
-      if (opponentSelect.value==='model' && net) move=networkMove(board,-1,false);
+      if (opponentSelect.value!=='engine' && model) move=networkMove(model,board,-1,false);
       else move=perfectMove(board,-1);
       if (move>=0) board[move]=-1;
-      busy=false; result=outcome(board);
-      if (result) finish(result); else { setStatus('Your move — pick a square.'); render(null); }
-    },35);
+      busy=false;result=outcome(board);
+      if (result) finish(result);else {setStatus('Your move — pick a square.');render(null);}
+    },20);
   }
   function play(index) {
     var result;
     if (done||busy||board[index]) return;
-    history.push(board.slice()); board[index]=1; result=outcome(board);
-    if (result) { finish(result); return; }
-    makeOpponentMove();
+    history.push(board.slice());board[index]=1;result=outcome(board);
+    if (result) finish(result);else opponentMove();
   }
-  function newGame() {
-    board=[0,0,0,0,0,0,0,0,0]; history=[]; done=false; busy=false;
-    setStatus('Your move — pick a square.'); render(null);
+
+  function updateArenaLabels() {
+    arenaALabel.textContent=modelLabel(arenaA.value)+' · A';arenaBLabel.textContent=modelLabel(arenaB.value)+' · B';
+    arenaLearn.disabled=!(getModel(arenaA.value)||getModel(arenaB.value));
+    if (arenaLearn.disabled) arenaLearn.checked=false;
+    arenaLearningStatus.textContent=arenaLearn.checked?'Learning on · exact move labels':'Learning off';
+  }
+  function updateArenaUI() {
+    var target=Math.max(1,parseInt(arenaCount.value,10)||25);
+    arenaProgress.textContent=arenaCompleted+' / '+(arenaSession?arenaGoal:target)+' matches';
+    arenaStart.textContent=arenaRunning?'Arena running':(arenaSession?'Resume arena':'Start arena');
+    arenaStart.disabled=arenaRunning;arenaPause.disabled=!arenaRunning;arenaPause.textContent='Pause';
+    arenaTurn.textContent=arenaRunning?'Running':(arenaSession?'Paused':'Ready');
+    arenaLearn.disabled=arenaRunning||!(getModel(arenaA.value)||getModel(arenaB.value));
+    arenaA.disabled=arenaRunning;arenaB.disabled=arenaRunning;arenaCount.disabled=arenaSession;
+    arenaLearningStatus.textContent=arenaLearn.checked?'Learning on · exact move labels':'Learning off';
+    arenaAWins.textContent=arenaScoreA;arenaBWins.textContent=arenaScoreB;arenaDraws.textContent=arenaScoreDraw;
+    arenaALabel.textContent=modelLabel(arenaA.value)+' · A';arenaBLabel.textContent=modelLabel(arenaB.value)+' · B';
+  }
+  function renderArena(line) {
+    var i,symbol;
+    for (i=0;i<9;i++) {
+      symbol=arenaBoard[i]===1?'X':(arenaBoard[i]===-1?'O':'');arenaCells[i].textContent=symbol;
+      arenaCells[i].className='arena-cell'+(symbol?' '+symbol.toLowerCase():'')+(line&&line.indexOf(i)!==-1?' winner':'');
+    }
+    drawLine(document.getElementById('arena-win-line'),line);updateArenaUI();
+  }
+  function noteArenaTeacher(model,state,side,target) {
+    trainExample(model,state,side,target);model.examples++;
+    arenaLearned[model.id]=true;
+  }
+  function finishArenaGame(result) {
+    var i,model;
+    if (result===1) arenaScoreA++;else if (result===-1) arenaScoreB++;else arenaScoreDraw++;
+    for (i=0;i<models.length;i++) {
+      model=models[i];
+      if (arenaLearned[model.id]) model.games++;
+    }
+    arenaCompleted++;renderModelLists();saveAllModels();renderArena(winningLine(arenaBoard));
+    if (arenaCompleted>=arenaGoal) {
+      arenaRunning=false;arenaSession=false;arenaTurn.textContent='Finished';updateArenaUI();return;
+    }
+    arenaBoard=[0,0,0,0,0,0,0,0,0];arenaTurnSide=1;arenaLearned={};renderArena(null);
+    if (arenaRunning) window.setTimeout(arenaStep,arenaDelay);
+  }
+  function arenaStep() {
+    var side,actor,model,teacher,move,result;
+    if (!arenaRunning) return;
+    result=outcome(arenaBoard);
+    if (result) { finishArenaGame(result);return; }
+    side=arenaTurnSide;actor=side===1?arenaA.value:arenaB.value;model=getModel(actor);
+    arenaTurn.textContent=(side===1?'A · X':'B · O')+' thinking';
+    if (actor!=='engine' && model) {
+      if (arenaLearn.checked) { teacher=perfectMove(arenaBoard,side);noteArenaTeacher(model,arenaBoard.slice(),side,teacher); }
+      move=networkMove(model,arenaBoard,side,false);
+    } else move=perfectMove(arenaBoard,side);
+    if (move<0) { finishArenaGame(outcome(arenaBoard));return; }
+    arenaBoard[move]=side;arenaTurnSide=-side;result=outcome(arenaBoard);
+    renderArena(result?winningLine(arenaBoard):null);
+    if (result) finishArenaGame(result);else window.setTimeout(arenaStep,arenaDelay);
+  }
+  function startArena() {
+    if (arenaRunning) return;
+    if (!arenaSession) {
+      arenaGoal=Math.max(1,Math.min(50000,parseInt(arenaCount.value,10)||25));arenaCount.value=arenaGoal;
+      arenaCompleted=0;arenaScoreA=0;arenaScoreB=0;arenaScoreDraw=0;arenaBoard=[0,0,0,0,0,0,0,0,0];arenaTurnSide=1;arenaLearned={};arenaSession=true;renderArena(null);
+    }
+    arenaRunning=true;updateArenaUI();window.setTimeout(arenaStep,arenaDelay);
+  }
+  function pauseArena() {
+    if (!arenaRunning) return;
+    arenaRunning=false;saveAllModels();updateArenaUI();
+  }
+  function selectMode(mode) {
+    var isArena=mode==='arena';playerView.hidden=isArena;arenaView.hidden=!isArena;
+    playTab.className='mode-tab'+(isArena?'':' active');arenaTab.className='mode-tab'+(isArena?' active':'');
+    playTab.setAttribute('aria-selected',isArena?'false':'true');arenaTab.setAttribute('aria-selected',isArena?'true':'false');
+    if (!isArena) { if (arenaRunning) saveAllModels();arenaRunning=false;updateArenaUI(); }
   }
   function toggleLab(open) {
     if (open) {
-      panel.classList.add('open'); scrim.hidden=false; window.setTimeout(function(){scrim.classList.add('show');},10);
+      savedScrollY=window.pageYOffset||document.documentElement.scrollTop||0;
+      document.body.classList.add('lab-open');document.body.style.position='fixed';document.body.style.top=(-savedScrollY)+'px';document.body.style.left='0';document.body.style.right='0';
+      panel.classList.add('open');scrim.hidden=false;window.setTimeout(function(){scrim.classList.add('show');},10);
       panel.setAttribute('aria-hidden','false');openLab.setAttribute('aria-expanded','true');closeLab.focus();
     } else {
       panel.classList.remove('open');scrim.classList.remove('show');
-      window.setTimeout(function(){scrim.hidden=true;},300);
-      panel.setAttribute('aria-hidden','true');openLab.setAttribute('aria-expanded','false');openLab.focus();
+      document.body.classList.remove('lab-open');document.body.style.position='';document.body.style.top='';document.body.style.left='';document.body.style.right='';window.scrollTo(0,savedScrollY);
+      window.setTimeout(function(){scrim.hidden=true;},300);panel.setAttribute('aria-hidden','true');openLab.setAttribute('aria-expanded','false');openLab.focus();
     }
   }
 
-  for (var c=0;c<cells.length;c++) (function (button) {
-    button.addEventListener('click',function(){play(+button.getAttribute('data-cell'));});
-  }(cells[c]));
+  for (var c=0;c<cells.length;c++) (function(button){button.addEventListener('click',function(){play(+button.getAttribute('data-cell'));});}(cells[c]));
   document.getElementById('new-game').addEventListener('click',newGame);
   undoButton.addEventListener('click',function(){if(!history.length||busy)return;board=history.pop();done=false;setStatus('Your move — pick a square.');render(null);});
-  opponentSelect.addEventListener('change',function(){newGame();});
-  openLab.addEventListener('click',function(){toggleLab(true);});
-  closeLab.addEventListener('click',function(){toggleLab(false);});
+  opponentSelect.addEventListener('change',newGame);
+  modelSelect.addEventListener('change',function(){syncWasmModel();activeModelId=modelSelect.value;updateTrainingUI();});
+  createModelButton.addEventListener('click',function(){createModel(modelNameInput.value);modelNameInput.value='';});
+  modelNameInput.addEventListener('keydown',function(event){if(event.key==='Enter')createModelButton.click();});
+  startButton.addEventListener('click',startTraining);pauseButton.addEventListener('click',pauseTraining);
+  playModelButton.addEventListener('click',function(){
+    var model=activeModel();if(!model||!model.games)return;
+    opponentSelect.value=model.id;selectMode('play');newGame();toggleLab(false);setStatus('Playing against '+model.name+'. Your move.');
+  });
+  openLab.addEventListener('click',function(){toggleLab(true);});closeLab.addEventListener('click',function(){toggleLab(false);});
   scrim.addEventListener('click',function(){toggleLab(false);});
   document.addEventListener('keydown',function(event){if(event.key==='Escape'&&panel.classList.contains('open'))toggleLab(false);});
-  startButton.addEventListener('click',startTraining);
-  pauseButton.addEventListener('click',pauseTraining);
-  playModelButton.addEventListener('click',function(){
-    opponentSelect.value='model'; newGame(); toggleLab(false); setStatus('Playing against your trained neural model. Your move.');
-  });
+  playTab.addEventListener('click',function(){selectMode('play');});arenaTab.addEventListener('click',function(){selectMode('arena');});
+  arenaA.addEventListener('change',updateArenaUI);arenaB.addEventListener('change',updateArenaUI);
+  arenaLearn.addEventListener('change',updateArenaUI);
+  arenaStart.addEventListener('click',startArena);arenaPause.addEventListener('click',pauseArena);
 
-  loadCookie();
-  updateTrainingUI();
-  render(null);
+  loadModels();renderModelLists();updateTrainingUI();updateArenaUI();render(null);renderArena(null);
   if (typeof WebAssembly!=='undefined' && window.fetch) {
     fetch('engine/minimax.wasm').then(function(response){if(!response.ok)throw new Error('WASM unavailable');return response.arrayBuffer();})
       .then(function(bytes){return WebAssembly.instantiate(bytes,{});})
-      .then(function(result){wasmBestMove=result.instance.exports.best_move;engineStatus.textContent='WASM perfect engine';})
-      .catch(function(){engineStatus.textContent='JavaScript perfect engine';});
-  } else engineStatus.textContent='JavaScript perfect engine';
+      .then(function(result){
+        wasmModule=result.instance.exports;wasmBestMove=wasmModule.best_move;wasmModule.nn_init((new Date().getTime()|0)>>>0);wasmNNReady=true;
+        if (activeModel()) activateModel(activeModel());
+        engineStatus.textContent='WASM minimax + neural trainer';updateTrainingUI();
+      })
+      .catch(function(){engineStatus.textContent='JavaScript fallback ready';});
+  } else engineStatus.textContent='JavaScript fallback ready';
 }());

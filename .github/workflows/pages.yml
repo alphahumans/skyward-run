@@ -28,7 +28,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld
           clang --target=wasm32 -O3 -nostdlib \
-            -Wl,--no-entry -Wl,--export=best_move -Wl,--export-memory \
+            -Wl,--no-entry -Wl,--export=best_move -Wl,--export=nn_init \
+            -Wl,--export=nn_predict -Wl,--export=nn_train_position \
+            -Wl,--export=nn_weight_count -Wl,--export=nn_get_weight \
+            -Wl,--export=nn_set_weight -Wl,--export-memory \
             -Wl,--strip-all -o engine/minimax.wasm engine/minimax.c
       - name: Configure Pages
         uses: actions/configure-pages@v5

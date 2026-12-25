@@ -2,28 +2,36 @@
 
 This public repository hosts two browser games:
 
-- [Skyward Run](index.html) is a 2D platform game with 50 stages, 10 worlds, upgrades, and bosses.
-- [Perfectly Drawn Tic Tac Toe](tictactoe.html) is a strategy game with an exact minimax engine and a trainable neural opponent.
+- [Skyward Run](index.html) is the root homepage: a 2D platform game with 50 stages, 10 worlds, upgrades, and bosses.
+- [Perfectly Drawn Tic Tac Toe](tictactoe.html) has a perfect minimax engine, a trainable neural model library, and a computer arena.
 
-## Pages
+## Play online
 
-Play the published site at <https://alphahumans.github.io/skyward-run/>. Open the Tic Tac Toe page directly at <https://alphahumans.github.io/skyward-run/tictactoe.html>.
+- Skyward Run: <https://alphahumans.github.io/skyward-run/>
+- Tic Tac Toe lab: <https://alphahumans.github.io/skyward-run/tictactoe.html>
 
-## Tic Tac Toe neural training
+## Neural model lab
 
-Open the **Training lab** slide-out on the Tic Tac Toe page, choose how many engine games to train on, then start or pause at any time. The browser trains a small neural policy using optimal moves supplied by the exact engine. It saves model weights and training count in a browser cookie. Choose **Play trained model** to start a game against those weights.
+Create named model files in the training lab, select one to continue training, and choose a game count. The C neural trainer runs in WebAssembly where available, with a JavaScript fallback for browsers without WebAssembly. It learns from optimal moves supplied by the exact minimax engine. Each model's weights and training count are kept in its own browser cookie.
 
-The learned neural policy is an approximation: its move quality depends on the amount of training. The perfect engine remains available as a separate opponent.
+The neural policy is learned from examples and can still make mistakes. The perfect engine is available separately.
+
+## Computer arena
+
+The Computer Arena tab runs engine-versus-engine, engine-versus-model, or model-versus-model matches. When a neural model is in the arena, turn on **Let networks learn in the arena** to train it from the exact engine's best move at each position.
 
 ## Local play
 
-Open `index.html` for Skyward Run or `tictactoe.html` for Tic Tac Toe. To use Tic Tac Toe's WebAssembly engine locally, compile it and serve this directory over HTTP:
+Open `index.html` for Skyward Run or `tictactoe.html` for Tic Tac Toe. To use the WebAssembly engine locally, compile it and serve this directory over HTTP:
 
 ```sh
 clang --target=wasm32 -O3 -nostdlib \
-  -Wl,--no-entry -Wl,--export=best_move -Wl,--export-memory \
+  -Wl,--no-entry -Wl,--export=best_move -Wl,--export=nn_init \
+  -Wl,--export=nn_predict -Wl,--export=nn_train_position \
+  -Wl,--export=nn_weight_count -Wl,--export=nn_get_weight \
+  -Wl,--export=nn_set_weight -Wl,--export-memory \
   -Wl,--strip-all -o engine/minimax.wasm engine/minimax.c
 python3 -m http.server 8000
 ```
 
-The Pages workflow compiles the C engine to WebAssembly before deploying. Tic Tac Toe falls back to a matching JavaScript minimax engine in browsers without WebAssembly.
+The Pages workflow compiles the C minimax engine and neural trainer to WebAssembly before deployment.
