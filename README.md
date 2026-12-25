@@ -1,29 +1,29 @@
-# Perfectly Drawn
+# Skyward Run + Perfectly Drawn
 
-A small, responsive Tic Tac Toe game against an unbeatable engine. You play X; the engine plays O. With perfect play on both sides, Tic Tac Toe cannot be won: the result is a draw.
+This public repository hosts two browser games:
 
-## Run locally
+- [Skyward Run](index.html) is a 2D platform game with 50 stages, 10 worlds, upgrades, and bosses.
+- [Perfectly Drawn Tic Tac Toe](tictactoe.html) is a strategy game with an exact minimax engine and a trainable neural opponent.
 
-Open `index.html` in a browser. The game needs no framework, package installation, or server. Browsers with WebAssembly use the compiled C engine; browsers without WebAssembly use the equivalent exact minimax implementation in JavaScript. To exercise the WebAssembly path locally, compile the engine first and serve this folder over HTTP (some browsers block `fetch()` from `file://` pages).
+## Pages
 
-## Engine
+Play the published site at <https://alphahumans.github.io/skyward-run/>. Open the Tic Tac Toe page directly at <https://alphahumans.github.io/skyward-run/tictactoe.html>.
 
-`engine/minimax.c` implements exhaustive minimax over the complete 3×3 game tree. It evaluates every legal move and chooses one with the best guaranteed result. The tree is small (at most 9! move orders), so the search completes immediately on ordinary devices.
+## Tic Tac Toe neural training
 
-GitHub Actions compiles this source to WebAssembly 1.0 MVP and deploys it with the site. To build locally with Clang and `wasm-ld` installed:
+Open the **Training lab** slide-out on the Tic Tac Toe page, choose how many engine games to train on, then start or pause at any time. The browser trains a small neural policy using optimal moves supplied by the exact engine. It saves model weights and training count in a browser cookie. Choose **Play trained model** to start a game against those weights.
+
+The learned neural policy is an approximation: its move quality depends on the amount of training. The perfect engine remains available as a separate opponent.
+
+## Local play
+
+Open `index.html` for Skyward Run or `tictactoe.html` for Tic Tac Toe. To use Tic Tac Toe's WebAssembly engine locally, compile it and serve this directory over HTTP:
 
 ```sh
 clang --target=wasm32 -O3 -nostdlib \
   -Wl,--no-entry -Wl,--export=best_move -Wl,--export-memory \
   -Wl,--strip-all -o engine/minimax.wasm engine/minimax.c
+python3 -m http.server 8000
 ```
 
-The exported `best_move(x_mask, o_mask, ai_is_x)` function returns a cell index from 0 through 8, or `-1` when no move remains. Bit zero represents the upper-left cell. The game uses the engine as O.
-
-## Compatibility
-
-The page is plain HTML, CSS, and classic JavaScript, with no framework or external assets. WebAssembly 1.0 browsers load `engine/minimax.wasm`; browsers without WebAssembly use the equivalent JavaScript minimax implementation. GitHub Pages deployment compiles the module before publishing the static site.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+The Pages workflow compiles the C engine to WebAssembly before deploying. Tic Tac Toe falls back to a matching JavaScript minimax engine in browsers without WebAssembly.

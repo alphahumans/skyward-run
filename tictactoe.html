@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151b">
+  <title>Perfectly Drawn — Tic Tac Toe Lab</title>
+  <link rel="stylesheet" href="tictactoe.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="logo" aria-hidden="true">×○</span><span>Perfectly Drawn</span></div>
+      <div class="top-actions">
+        <a class="back-link" href="index.html">← Skyward Run</a>
+        <button class="lab-toggle" id="open-lab" type="button" aria-expanded="false" aria-controls="trainer">Training lab <span aria-hidden="true">→</span></button>
+      </div>
+    </header>
+    <section class="intro">
+      <div><p class="eyebrow">Tic Tac Toe / perfect play</p><h1>Make your<br>best move.</h1></div>
+      <p class="lede">Play the exact engine, or train your own tiny neural network against it.</p>
+    </section>
+    <section class="game-card" aria-label="Tic Tac Toe game">
+      <div class="status-row"><div id="status" aria-live="polite">Your move — pick a square.</div><div id="engine-status">Starting engine…</div></div>
+      <div class="board" role="grid" aria-label="Tic Tac Toe board">
+        <button class="cell" role="gridcell" aria-label="Top left, empty" data-cell="0"></button><button class="cell" role="gridcell" aria-label="Top middle, empty" data-cell="1"></button><button class="cell" role="gridcell" aria-label="Top right, empty" data-cell="2"></button>
+        <button class="cell" role="gridcell" aria-label="Middle left, empty" data-cell="3"></button><button class="cell" role="gridcell" aria-label="Center, empty" data-cell="4"></button><button class="cell" role="gridcell" aria-label="Middle right, empty" data-cell="5"></button>
+        <button class="cell" role="gridcell" aria-label="Bottom left, empty" data-cell="6"></button><button class="cell" role="gridcell" aria-label="Bottom middle, empty" data-cell="7"></button><button class="cell" role="gridcell" aria-label="Bottom right, empty" data-cell="8"></button>
+      </div>
+      <div class="opponent-row"><label for="opponent">Playing against</label><select id="opponent"><option value="engine">Perfect engine</option><option value="model" disabled>Neural model (train first)</option></select></div>
+      <div class="actions"><button id="new-game" type="button">New game</button><button id="undo" type="button" disabled>Undo</button></div>
+      <div class="score" aria-label="Score"><div class="you"><strong id="wins">0</strong><span>You</span></div><div class="draw"><strong id="draws">0</strong><span>Draws</span></div><div class="engine"><strong id="losses">0</strong><span>Opponent</span></div></div>
+    </section>
+    <footer>Exact minimax teacher · neural weights stay in this browser</footer>
+  </main>
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="trainer" id="trainer" aria-label="Neural network training lab" aria-hidden="true">
+    <div class="trainer-head"><div><p class="eyebrow">Local model studio</p><h2>Training lab</h2></div><button id="close-lab" class="close-lab" type="button" aria-label="Close training lab">×</button></div>
+    <p class="trainer-copy">Train a small neural policy by playing simulated games against the exact engine. Its best move labels come from exhaustive minimax search.</p>
+    <div class="model-card"><div><span class="model-dot"></span><strong>Neural policy</strong></div><span id="model-state">Not trained yet</span></div>
+    <label class="field-label" for="game-count">Training games</label>
+    <div class="count-row"><input id="game-count" type="number" min="1" max="50000" step="1" value="500"><span>engine matches</span></div>
+    <div class="progress-track" aria-hidden="true"><div id="progress-fill"></div></div>
+    <div class="progress-meta"><span id="progress-text">0 / 500 games</span><span id="example-count">0 move examples</span></div>
+    <div class="train-actions"><button id="start-training" class="primary-button" type="button">Start training</button><button id="pause-training" class="secondary-button" type="button" disabled>Pause</button></div>
+    <button id="play-model" class="play-model" type="button" disabled>Play against trained model <span>↗</span></button>
+    <div class="lab-note"><strong>About this model</strong><p>Training improves its play, but a neural network can still make mistakes. The perfect engine stays available as a separate opponent.</p></div>
+    <div class="privacy-note"><span aria-hidden="true">◉</span> Weights are saved in a cookie on this device. No server or account is involved.</div>
+  </aside>
+  <script src="tictactoe.js"></script>
+</body>
+</html>
